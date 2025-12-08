@@ -5,7 +5,14 @@ import 'package:frontend/models/client.dart';
 import 'package:frontend/models/order.dart';
 
 class ApiService {
+  static final ApiService _instance = ApiService._internal();
   final String baseUrl = "http://192.168.1.12:5000"; // Substitua pelo seu IP
+
+  factory ApiService() {
+    return _instance;
+  }
+
+  ApiService._internal();
 
   Future<List<Product>> getProducts() async {
     final response = await http.get(Uri.parse('$baseUrl/products'));

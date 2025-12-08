@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/api_service.dart';
 import 'package:frontend/models/product.dart';
-import 'package:frontend/screens/add_product_screen.dart';
-import 'package:frontend/theme/app_theme.dart';
+import 'package:frontend/screens/add_product_screen.dart'; // Importe a tela de adicionar produto
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -12,7 +11,9 @@ class ProductListScreen extends StatefulWidget {
 }
 
 class _ProductListScreenState extends State<ProductListScreen> {
-  late Future<List<Product>> _productsFuture;
+  List<Product> _products = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -20,23 +21,53 @@ class _ProductListScreenState extends State<ProductListScreen> {
     _fetchProducts();
   }
 
-  void _fetchProducts() {
+  Future<void> _fetchProducts() async {
     setState(() {
-      _productsFuture = ApiService().getProducts();
+      _isLoading = true;
+      _errorMessage = null;
     });
+    try {
+      _products = await ApiService().getProducts();
+    } catch (e) {
+      _errorMessage = 'Erro ao carregar produtos: ${e.toString()}';
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _deleteProduct(int id) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+    });
     try {
       await ApiService().deleteProduct(id);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Produto excluído com sucesso!')),
-      );
-      _fetchProducts();
+      if (mounted) {
+        _fetchProducts(); // Recarregar a lista após a exclusão
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Produto excluído com sucesso!'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+          ),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Falha ao excluir produto: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erro ao excluir produto: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -44,162 +75,121 @@ class _ProductListScreenState extends State<ProductListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Produtos'),
-        elevation: 0,
+        title: const Text('Gerenciar Produtos'),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _fetchProducts,
+            tooltip: 'Atualizar Produtos',
+          ),
+        ],
       ),
-      body: FutureBuilder<List<Product>>(
-        future: _productsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          } else if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.error_outline,
-                    size: 48,
-                    color: AppTheme.errorColor,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Erro ao carregar produtos',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    snapshot.error.toString(),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            );
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.shopping_bag_outlined,
-                    size: 64,
-                    color: AppTheme.accentColor,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Nenhum produto encontrado',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => const AddProductScreen(),
-                        ),
-                      );
-                      _fetchProducts();
-                    },
-                    icon: const Icon(Icons.add),
-                    label: const Text('Adicionar Produto'),
-                  ),
-                ],
-              ),
-            );
-          } else {
-            return RefreshIndicator(
-              onRefresh: () async {
-                _fetchProducts();
-                await _productsFuture;
-              },
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                itemCount: snapshot.data!.length,
-                itemBuilder: (context, index) {
-                  Product product = snapshot.data![index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 16,
-                        ),
-                        leading: Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: AppTheme.accentColor.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.fastfood,
-                            color: AppTheme.accentColor,
-                          ),
-                        ),
-                        title: Text(
-                          product.name,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        subtitle: Text(
-                          'R\$ ${product.price.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            color: AppTheme.accentColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: AppTheme.errorColor),
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => AlertDialog(
-                                title: const Text('Excluir Produto'),
-                                content: Text('Deseja excluir "${product.name}"?'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: const Text('Cancelar'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      _deleteProduct(product.id);
-                                      Navigator.pop(context);
-                                    },
-                                    child: const Text(
-                                      'Excluir',
-                                      style: TextStyle(color: AppTheme.errorColor),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 16,
                       ),
                     ),
-                  );
-                },
-              ),
-            );
-          }
-        },
-      ),
+                  ),
+                )
+              : _products.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Nenhum produto cadastrado. Clique no "+" para adicionar!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _products.length,
+                      itemBuilder: (context, index) {
+                        final product = _products[index];
+                        return Card(
+                          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                            leading: CircleAvatar(
+                              backgroundColor: Theme.of(context).colorScheme.secondary,
+                              child: Icon(
+                                Icons.fastfood, // Ícone representativo para produto
+                                color: Theme.of(context).colorScheme.onSecondary,
+                              ),
+                            ),
+                            title: Text(
+                              product.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'R\$ ${product.price.toStringAsFixed(2)}',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                                fontSize: 16,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_forever, color: Colors.redAccent),
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text('Confirmar Exclusão'),
+                                    content: Text('Tem certeza que deseja excluir o produto "${product.name}"?'),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: const Text('Cancelar'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.pop(context);
+                                          _deleteProduct(product.id);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.red,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        child: const Text('Excluir'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => const AddProductScreen(),
-            ),
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AddProductScreen()),
           );
-          _fetchProducts();
+          if (result == true) {
+            _fetchProducts(); // Recarregar se um produto foi adicionado
+          }
         },
         icon: const Icon(Icons.add),
-        label: const Text('Adicionar'),
+        label: const Text('Adicionar Produto'),
+        backgroundColor: Theme.of(context).colorScheme.secondary,
+        foregroundColor: Theme.of(context).colorScheme.onSecondary,
       ),
     );
   }
