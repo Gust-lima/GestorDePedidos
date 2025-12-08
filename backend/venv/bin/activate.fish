@@ -33,7 +33,7 @@ end
 # Unset irrelevant variables.
 deactivate nondestructive
 
-set -gx VIRTUAL_ENV /home/lima/develop/ProjetoJaoVitor/gestor_de_pedidos/venv
+set -gx VIRTUAL_ENV /home/lima/develop/ProjetoJaoVitor/gestor_de_pedidos/backend/venv
 
 set -gx _OLD_VIRTUAL_PATH $PATH
 set -gx PATH "$VIRTUAL_ENV/"bin $PATH
