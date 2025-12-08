@@ -6,9 +6,6 @@
 
 #include "generated_plugin_registrant.h"
 
-#include <thermal_printer_plus/thermal_printer_plugin.h>
 
 void RegisterPlugins(flutter::PluginRegistry* registry) {
-  ThermalPrinterPluginRegisterWithRegistrar(
-      registry->GetRegistrarForPlugin("ThermalPrinterPlugin"));
 }
