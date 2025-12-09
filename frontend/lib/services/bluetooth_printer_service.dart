@@ -1,79 +1,206 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:bluetooth_print_plus/bluetooth_print_plus.dart';
-import 'package:flutter/services.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 class BluetoothPrinterService {
-  List<BluetoothDevice> _pairedDevices = [];
+  List<BluetoothInfo> _pairedDevices = [];
+  String? _connectedDeviceAddress;
 
-  /// Scans for Bluetooth devices and returns the first set of results.
-  /// Uses `bluetooth_print_plus` package scanResults stream.
-  Future<List<BluetoothDevice>> getPairedDevices({Duration timeout = const Duration(seconds: 5)}) async {
+  /// Obtém a lista de dispositivos Bluetooth pareados
+  Future<List<BluetoothInfo>> getPairedDevices({Duration timeout = const Duration(seconds: 5)}) async {
     try {
-      // Start scan
-      await BluetoothPrintPlus.startScan(timeout: timeout);
+      // Verifica se o Bluetooth está habilitado
+      final bool isEnabled = await PrintBluetoothThermal.bluetoothEnabled;
+      
+      if (!isEnabled) {
+        print('Bluetooth não está habilitado');
+        return [];
+      }
 
-      // Wait for first scan result emission
-      final results = await BluetoothPrintPlus.scanResults.first.timeout(timeout, onTimeout: () => <BluetoothDevice>[]);
-
-      // Stop scan
-      await BluetoothPrintPlus.stopScan();
-
-      _pairedDevices = results;
+      // Obtém dispositivos pareados
+      _pairedDevices = await PrintBluetoothThermal.pairedBluetooths;
       return _pairedDevices;
     } catch (e) {
       print('Erro ao obter impressoras: $e');
-      try {
-        await BluetoothPrintPlus.stopScan();
-      } catch (_) {}
       return [];
     }
   }
 
-  Future<bool> connect(BluetoothDevice device) async {
+  /// Conecta a um dispositivo Bluetooth
+  Future<bool> connect(BluetoothInfo device) async {
     try {
-      await BluetoothPrintPlus.connect(device);
-      return true;
+      final bool result = await PrintBluetoothThermal.connect(
+        macPrinterAddress: device.macAdress,
+      );
+      
+      if (result) {
+        _connectedDeviceAddress = device.macAdress;
+        print('Conectado à impressora: ${device.name} (${device.macAdress})');
+      }
+      
+      return result;
     } catch (e) {
       print('Erro ao conectar à impressora: $e');
       return false;
     }
   }
 
+  /// Desconecta da impressora
   Future<void> disconnect() async {
     try {
-      await BluetoothPrintPlus.disconnect();
+      await PrintBluetoothThermal.disconnect;
+      _connectedDeviceAddress = null;
+      print('Desconectado da impressora');
     } catch (e) {
       print('Erro ao desconectar: $e');
     }
   }
 
-  Future<void> printReceipt(BluetoothDevice device, String receiptContent) async {
+  /// Verifica se está conectado a uma impressora
+  Future<bool> isConnected() async {
     try {
-      final connected = await connect(device);
-      if (!connected) throw Exception('Não foi possível conectar à impressora.');
+      return await PrintBluetoothThermal.connectionStatus;
+    } catch (e) {
+      return false;
+    }
+  }
 
-      // Prepare bytes (plain UTF-8 text). For ESC/POS commands you should
-      // generate appropriate bytes (e.g., using esc_pos_utils) and send them.
+  /// Imprime um recibo em texto simples
+  Future<void> printReceipt(
+    BluetoothInfo device, 
+    String receiptContent,
+    {int fontSize = 2, // Tamanho padrão: médio (1=normal, 2=médio, 3=grande, 4=muito grande)
+     int endSpacing = 3} // Número de linhas em branco no final (padrão: 3)
+  ) async {
+    try {
+      // Verifica se já está conectado
+      final bool alreadyConnected = await isConnected();
+      
+      // Se não estiver conectado, tenta conectar
+      if (!alreadyConnected) {
+        final connected = await connect(device);
+        if (!connected) {
+          throw Exception('Não foi possível conectar à impressora.');
+        }
+      }
+
+      // Prepara o conteúdo
       final content = (receiptContent.trim().isNotEmpty)
           ? receiptContent
-          : '--- Recibo ---\nImpressora: ${device.name} (${device.address})\n\n';
+          : '--- Recibo ---\nImpressora: ${device.name} (${device.macAdress})\n\n';
 
-      final bytes = Uint8List.fromList(utf8.encode(content));
+      // Adiciona linhas em branco no final
+      final contentWithSpacing = content + ('\n' * endSpacing);
 
-      // Send raw bytes to connected device
-      await BluetoothPrintPlus.write(bytes);
-      print('Impressora conectada: ${device.name} (${device.address}) - bytes enviados: ${bytes.length}');
+      // Imprime usando writeString com PrintTextSize
+      await PrintBluetoothThermal.writeString(
+        printText: PrintTextSize(
+          size: fontSize,
+          text: contentWithSpacing,
+        ),
+      );
 
-    } on PlatformException catch (e) {
-      print('Erro de plataforma ao imprimir: $e');
-      throw Exception('Erro de plataforma: ${e.message}');
+      print('Impressora conectada: ${device.name} (${device.macAdress}) - conteúdo enviado');
     } catch (e) {
       print('Erro ao imprimir: $e');
       throw Exception('Falha na impressão do recibo: $e');
     } finally {
-      await disconnect();
+      // Opcional: desconectar após impressão
+      // await disconnect();
     }
   }
+
+  /// Imprime um recibo formatado (com tamanhos de fonte diferentes)
+  Future<void> printFormattedReceipt(
+    BluetoothInfo device, {
+    String? header,
+    String? body,
+    String? footer,
+  }) async {
+    try {
+      final bool alreadyConnected = await isConnected();
+      
+      if (!alreadyConnected) {
+        final connected = await connect(device);
+        if (!connected) {
+          throw Exception('Não foi possível conectar à impressora.');
+        }
+      }
+
+      // Cabeçalho (tamanho grande)
+      if (header != null && header.isNotEmpty) {
+        await PrintBluetoothThermal.writeString(
+          printText: PrintTextSize(
+            size: 3,
+            text: '$header\n',
+          ),
+        );
+      }
+
+      // Separador
+      await PrintBluetoothThermal.writeString(
+        printText: PrintTextSize(
+          size: 1,
+          text: '-------------------------------------------\n',
+        ),
+      );
+
+      // Corpo (tamanho normal)
+      if (body != null && body.isNotEmpty) {
+        await PrintBluetoothThermal.writeString(
+          printText: PrintTextSize(
+            size: 1,
+            text: '$body\n',
+          ),
+        );
+      }
+
+      // Separador
+      await PrintBluetoothThermal.writeString(
+        printText: PrintTextSize(
+          size: 1,
+          text: '-------------------------------------------\n',
+        ),
+      );
+
+      // Rodapé (tamanho médio)
+      if (footer != null && footer.isNotEmpty) {
+        await PrintBluetoothThermal.writeString(
+          printText: PrintTextSize(
+            size: 2,
+            text: '$footer\n\n\n',
+          ),
+        );
+      }
+
+      print('Recibo formatado impresso com sucesso');
+    } catch (e) {
+      print('Erro ao imprimir recibo formatado: $e');
+      throw Exception('Falha na impressão: $e');
+    }
+  }
+
+  /// Imprime bytes raw (para comandos ESC/POS customizados)
+  Future<void> printRawBytes(BluetoothInfo device, List<int> bytes) async {
+    try {
+      final bool alreadyConnected = await isConnected();
+      
+      if (!alreadyConnected) {
+        final connected = await connect(device);
+        if (!connected) {
+          throw Exception('Não foi possível conectar à impressora.');
+        }
+      }
+
+      await PrintBluetoothThermal.writeBytes(bytes);
+      print('Bytes raw enviados: ${bytes.length}');
+    } catch (e) {
+      print('Erro ao imprimir bytes: $e');
+      throw Exception('Falha ao enviar bytes: $e');
+    }
+  }
+
+  /// Retorna o endereço MAC do dispositivo conectado
+  String? get connectedDeviceAddress => _connectedDeviceAddress;
+
+  /// Retorna a lista de dispositivos pareados em cache
+  List<BluetoothInfo> get pairedDevices => _pairedDevices;
 }

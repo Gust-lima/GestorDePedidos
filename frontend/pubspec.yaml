@@ -11,9 +11,10 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
-  thermal_printer_plus: ^1.0.11
-  bluetooth_print_plus: ^2.4.6
-
+  print_bluetooth_thermal: ^1.1.7
+  intl: ^0.18.0
+  permission_handler: ^11.0.1
+ 
   cupertino_icons: ^1.0.2
 
 dev_dependencies:

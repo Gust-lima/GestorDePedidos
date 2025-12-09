@@ -5,7 +5,7 @@ import 'package:frontend/models/client.dart';
 import 'package:frontend/models/order.dart';
 import 'package:frontend/services/bluetooth_printer_service.dart';
 import 'package:frontend/theme/app_theme.dart';
-import 'package:bluetooth_print_plus/bluetooth_print_plus.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 class CreateOrderScreen extends StatefulWidget {
   const CreateOrderScreen({super.key});
@@ -27,10 +27,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
   final TextEditingController _clientNameController = TextEditingController();
   final TextEditingController _clientPhoneController = TextEditingController();
-  final TextEditingController _clientAddressController = TextEditingController();
+  final TextEditingController _clientAddressController =
+      TextEditingController();
 
-  List<BluetoothDevice> _devices = [];
-  BluetoothDevice? _selectedPrinter;
+  List<BluetoothInfo> _devices = [];
+  BluetoothInfo? _selectedPrinter;
   final BluetoothPrinterService _printerService = BluetoothPrinterService();
   bool _isCreatingOrder = false;
 
@@ -39,7 +40,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     super.initState();
     _productsFuture = ApiService().getProducts();
     _clientsFuture = ApiService().getClients();
-    _getBluetoothDevices();
+    _getBluetoothInfos();
   }
 
   @override
@@ -50,7 +51,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     super.dispose();
   }
 
-  void _getBluetoothDevices() async {
+  void _getBluetoothInfos() async {
     try {
       final pairedDevices = await _printerService.getPairedDevices();
       setState(() {
@@ -62,7 +63,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar dispositivos Bluetooth: $e')),
+          SnackBar(
+            content: Text('Erro ao carregar dispositivos Bluetooth: $e'),
+          ),
         );
       }
     }
@@ -85,7 +88,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
     if (_selectedProductsWithQuantity.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, selecione pelo menos um produto.')),
+        const SnackBar(
+          content: Text('Por favor, selecione pelo menos um produto.'),
+        ),
       );
       return;
     }
@@ -99,7 +104,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
     if (_paymentMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, selecione o método de pagamento.')),
+        const SnackBar(
+          content: Text('Por favor, selecione o método de pagamento.'),
+        ),
       );
       return;
     }
@@ -110,7 +117,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     if (_selectedClient == null) {
       if (_clientNameController.text.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Por favor, insira o nome do cliente ou selecione um existente.')),
+          const SnackBar(
+            content: Text(
+              'Por favor, insira o nome do cliente ou selecione um existente.',
+            ),
+          ),
         );
         setState(() => _isCreatingOrder = false);
         return;
@@ -118,8 +129,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       try {
         clientToUse = await ApiService().addClient(
           _clientNameController.text,
-          phone: _clientPhoneController.text.isNotEmpty ? _clientPhoneController.text : null,
-          address: _clientAddressController.text.isNotEmpty ? _clientAddressController.text : null,
+          phone: _clientPhoneController.text.isNotEmpty
+              ? _clientPhoneController.text
+              : null,
+          address: _clientAddressController.text.isNotEmpty
+              ? _clientAddressController.text
+              : null,
         );
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -166,9 +181,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Falha ao criar pedido: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Falha ao criar pedido: $e')));
         setState(() => _isCreatingOrder = false);
       }
     }
@@ -191,7 +206,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       buffer.writeln('Itens:');
       for (var entry in _selectedProductsWithQuantity.entries) {
         buffer.writeln('${entry.key.name} x${entry.value}');
-        buffer.writeln('  R\$ ${(entry.key.price * entry.value).toStringAsFixed(2)}');
+        buffer.writeln(
+          '  R\$ ${(entry.key.price * entry.value).toStringAsFixed(2)}',
+        );
       }
       buffer.writeln('================');
       buffer.writeln('Total: R\$ ${_totalPrice.toStringAsFixed(2)}');
@@ -211,9 +228,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Falha ao imprimir recibo: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Falha ao imprimir recibo: $e')));
       }
     }
   }
@@ -228,7 +245,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
     if (_selectedProductsWithQuantity.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor, selecione pelo menos um produto.')),
+        const SnackBar(
+          content: Text('Por favor, selecione pelo menos um produto.'),
+        ),
       );
       return;
     }
@@ -241,7 +260,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       buffer.writeln('================');
       for (var entry in _selectedProductsWithQuantity.entries) {
         buffer.writeln('${entry.key.name} x${entry.value}');
-        buffer.writeln('  R\$ ${(entry.key.price * entry.value).toStringAsFixed(2)}');
+        buffer.writeln(
+          '  R\$ ${(entry.key.price * entry.value).toStringAsFixed(2)}',
+        );
       }
       buffer.writeln('================');
       buffer.writeln('Total: R\$ ${_totalPrice.toStringAsFixed(2)}');
@@ -268,10 +289,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Novo Pedido'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Novo Pedido'), elevation: 0),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -308,7 +326,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                       itemCount: snapshot.data!.length,
                       itemBuilder: (context, index) {
                         Product product = snapshot.data![index];
-                        int quantity = _selectedProductsWithQuantity[product] ?? 0;
+                        int quantity =
+                            _selectedProductsWithQuantity[product] ?? 0;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Card(
@@ -320,7 +339,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: AppTheme.accentColor.withOpacity(0.1),
+                                      color: AppTheme.accentColor.withOpacity(
+                                        0.1,
+                                      ),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: const Icon(
@@ -332,11 +353,14 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           product.name,
-                                          style: Theme.of(context).textTheme.titleMedium,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
                                         ),
                                         Text(
                                           'R\$ ${product.price.toStringAsFixed(2)}',
@@ -353,19 +377,19 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.end,
                                       children: [
-                                        _buildQuantityButton(
-                                          Icons.remove,
-                                          () {
-                                            if (quantity > 0) {
-                                              setState(() {
-                                                _selectedProductsWithQuantity[product] = quantity - 1;
-                                                _updateTotalPrice();
-                                              });
-                                            }
-                                          },
-                                        ),
+                                        _buildQuantityButton(Icons.remove, () {
+                                          if (quantity > 0) {
+                                            setState(() {
+                                              _selectedProductsWithQuantity[product] =
+                                                  quantity - 1;
+                                              _updateTotalPrice();
+                                            });
+                                          }
+                                        }),
                                         Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
                                           child: Text(
                                             quantity.toString(),
                                             style: const TextStyle(
@@ -374,15 +398,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                                             ),
                                           ),
                                         ),
-                                        _buildQuantityButton(
-                                          Icons.add,
-                                          () {
-                                            setState(() {
-                                              _selectedProductsWithQuantity[product] = quantity + 1;
-                                              _updateTotalPrice();
-                                            });
-                                          },
-                                        ),
+                                        _buildQuantityButton(Icons.add, () {
+                                          setState(() {
+                                            _selectedProductsWithQuantity[product] =
+                                                quantity + 1;
+                                            _updateTotalPrice();
+                                          });
+                                        }),
                                       ],
                                     ),
                                   ),
@@ -454,7 +476,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                           if (newValue != null) {
                             _clientNameController.text = newValue.name;
                             _clientPhoneController.text = newValue.phone ?? '';
-                            _clientAddressController.text = newValue.address ?? '';
+                            _clientAddressController.text =
+                                newValue.address ?? '';
                           } else {
                             _clientNameController.clear();
                             _clientPhoneController.clear();
@@ -462,7 +485,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                           }
                         });
                       },
-                      items: snapshot.data!.map<DropdownMenuItem<Client>>((Client client) {
+                      items: snapshot.data!.map<DropdownMenuItem<Client>>((
+                        Client client,
+                      ) {
                         return DropdownMenuItem<Client>(
                           value: client,
                           child: Text(client.name),
@@ -481,7 +506,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                   hintText: 'Novo cliente ou selecione acima',
                 ),
                 validator: (value) {
-                  if (_selectedClient == null && (value == null || value.isEmpty)) {
+                  if (_selectedClient == null &&
+                      (value == null || value.isEmpty)) {
                     return 'Por favor, insira o nome do cliente ou selecione um existente';
                   }
                   return null;
@@ -521,11 +547,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                 },
                 items: <String>['retirada', 'entrega']
                     .map<DropdownMenuItem<String>>((String value) {
-                  return DropdownMenuItem<String>(
-                    value: value,
-                    child: Text(_capitalize(value)),
-                  );
-                }).toList(),
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(_capitalize(value)),
+                      );
+                    })
+                    .toList(),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Por favor, selecione o tipo de pedido';
@@ -547,11 +574,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                 },
                 items: <String>['dinheiro', 'cartao', 'pix']
                     .map<DropdownMenuItem<String>>((String value) {
-                  return DropdownMenuItem<String>(
-                    value: value,
-                    child: Text(_capitalize(value)),
-                  );
-                }).toList(),
+                      return DropdownMenuItem<String>(
+                        value: value,
+                        child: Text(_capitalize(value)),
+                      );
+                    })
+                    .toList(),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Por favor, selecione o método de pagamento';
@@ -563,19 +591,21 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
               // Seção de Impressora
               _buildSectionHeader('Impressora Bluetooth', Icons.print),
               const SizedBox(height: 12),
-              DropdownButtonFormField<BluetoothDevice>(
+              DropdownButtonFormField<BluetoothInfo>(
                 decoration: const InputDecoration(
                   labelText: 'Selecionar Impressora',
                   prefixIcon: Icon(Icons.devices),
                 ),
                 value: _selectedPrinter,
-                onChanged: (BluetoothDevice? newValue) {
+                onChanged: (BluetoothInfo? newValue) {
                   setState(() {
                     _selectedPrinter = newValue;
                   });
                 },
-                items: _devices.map<DropdownMenuItem<BluetoothDevice>>((BluetoothDevice device) {
-                  return DropdownMenuItem<BluetoothDevice>(
+                items: _devices.map<DropdownMenuItem<BluetoothInfo>>((
+                  BluetoothInfo device,
+                ) {
+                  return DropdownMenuItem<BluetoothInfo>(
                     value: device,
                     child: Text(device.name),
                   );
@@ -634,10 +664,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
       children: [
         Icon(icon, color: AppTheme.accentColor, size: 24),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
+        Text(title, style: Theme.of(context).textTheme.headlineSmall),
       ],
     );
   }
