@@ -130,6 +130,15 @@ def delete_product(product_id):
     db.session.commit()
     return jsonify({'message': 'Product deleted successfully!'}), 200
 
+@app.route('/products/<int:product_id>', methods=['PUT'])
+def update_product(product_id):
+    product = Product.query.get_or_404(product_id)
+    data = request.get_json()
+    product.name = data.get('name', product.name)
+    product.price = data.get('price', product.price)
+    db.session.commit()
+    return jsonify({'message': 'Product updated successfully!'}), 200
+
 @app.route('/clients', methods=['GET'])
 def get_clients():
     clients = Client.query.all()
@@ -152,6 +161,42 @@ def update_client(client_id):
     client.address = data.get('address', client.address)
     db.session.commit()
     return jsonify({'message': 'Client updated successfully!'}), 200
+
+@app.route('/clients/<int:client_id>', methods=['DELETE'])
+def delete_client(client_id):
+    client = Client.query.get_or_404(client_id)
+    db.session.delete(client)
+    db.session.commit()
+    return jsonify({'message': 'Client deleted successfully!'}), 200
+
+@app.route('/orders/<int:order_id>', methods=['DELETE'])
+def delete_order(order_id):
+    order = Order.query.get_or_404(order_id)
+    OrderItem.query.filter_by(order_id=order.id).delete()
+    db.session.delete(order)
+    db.session.commit()
+    return jsonify({'message': 'Order deleted successfully!'}), 200
+
+@app.route('/orders/<int:order_id>', methods=['GET'])
+def get_order(order_id):
+    order = Order.query.get_or_404(order_id)
+    client = Client.query.get(order.client_id)
+    items = OrderItem.query.filter_by(order_id=order.id).all()
+    items_data = []
+    for item in items:
+        product = Product.query.get(item.product_id)
+        items_data.append({'product_name': product.name, 'quantity': item.quantity, 'price': product.price})
+    order_data = {
+        'id': order.id,
+        'client_name': client.name,
+        'order_type': order.order_type,
+        'payment_method': order.payment_method,
+        'total_price': order.total_price,
+        'status': order.status,
+        'created_at': order.created_at.isoformat(),
+        'items': items_data
+    }
+    return jsonify(order_data), 200
 
 if __name__ == '__main__':
     with app.app_context():

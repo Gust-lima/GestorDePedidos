@@ -41,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const Text(
                     'Bem-vindo!',
@@ -49,13 +49,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Colors.white,
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
+                     
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Hamburgueria da Hora',
+                    'BILL BURGER',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
+                      color: Colors.white.withValues(alpha: 0.9),
                       fontSize: 16,
                     ),
                   ),

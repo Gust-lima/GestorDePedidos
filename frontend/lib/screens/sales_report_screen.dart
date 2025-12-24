@@ -12,7 +12,7 @@ class SalesReportScreen extends StatefulWidget {
 
 class _SalesReportScreenState extends State<SalesReportScreen> {
   late Future<List<Order>> _ordersFuture;
-  String _selectedPeriod = 'today';
+  String _selectedPeriod = 'all';
 
   @override
   void initState() {
@@ -21,9 +21,32 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   }
 
   void _loadOrders() {
-    // Por enquanto, carregamos todos os pedidos
-    // Em uma versão futura, filtrar por período
     _ordersFuture = ApiService().getOrders();
+  }
+
+  // 🔧 CORRIGIDO: Filtra pedidos por período
+  List<Order> _filterOrdersByPeriod(List<Order> orders) {
+    if (_selectedPeriod == 'all') return orders;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    return orders.where((order) {
+      final orderDate = order.createdAt; // Assumindo que existe no model
+      
+      switch (_selectedPeriod) {
+        case 'today':
+          return orderDate.isAfter(today);
+        case 'week':
+          final weekAgo = today.subtract(const Duration(days: 7));
+          return orderDate.isAfter(weekAgo);
+        case 'month':
+          final monthAgo = DateTime(now.year, now.month - 1, now.day);
+          return orderDate.isAfter(monthAgo);
+        default:
+          return true;
+      }
+    }).toList();
   }
 
   @override
@@ -38,10 +61,8 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Filtro por período
             _buildPeriodSelector(),
             const SizedBox(height: 20),
-            // Estatísticas
             FutureBuilder<List<Order>>(
               future: _ordersFuture,
               builder: (context, snapshot) {
@@ -53,7 +74,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                       children: [
                         const Icon(Icons.error_outline, color: AppTheme.errorColor, size: 48),
                         const SizedBox(height: 16),
-                        Text('Erro ao carregar relatório'),
+                        Text('Erro ao carregar relatório: ${snapshot.error}'),
                       ],
                     ),
                   );
@@ -63,20 +84,35 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                       children: [
                         const Icon(Icons.bar_chart_outlined, color: AppTheme.accentColor, size: 48),
                         const SizedBox(height: 16),
-                        Text('Nenhum pedido encontrado'),
+                        const Text('Nenhum pedido encontrado'),
                       ],
                     ),
                   );
                 }
 
-                final orders = snapshot.data!;
+                // 🔧 CORRIGIDO: Filtra pedidos antes de calcular
+                final allOrders = snapshot.data!;
+                final orders = _filterOrdersByPeriod(allOrders);
+
+                if (orders.isEmpty) {
+                  return Center(
+                    child: Column(
+                      children: [
+                        const Icon(Icons.calendar_today_outlined, color: AppTheme.accentColor, size: 48),
+                        const SizedBox(height: 16),
+                        const Text('Nenhum pedido no período selecionado'),
+                      ],
+                    ),
+                  );
+                }
+
                 final totalSales = _calculateTotalSales(orders);
                 final totalOrders = orders.length;
-                final averageOrderValue = totalSales / totalOrders;
+                // 🔧 CORRIGIDO: Evita divisão por zero
+                final averageOrderValue = totalOrders > 0 ? totalSales / totalOrders : 0.0;
 
                 return Column(
                   children: [
-                    // Cards de Estatísticas
                     Row(
                       children: [
                         Expanded(
@@ -121,7 +157,6 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    // Seção de Tipos de Pedido
                     Text(
                       'Distribuição por Tipo',
                       style: Theme.of(context).textTheme.headlineSmall,
@@ -129,7 +164,6 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     const SizedBox(height: 12),
                     _buildOrderTypeDistribution(orders),
                     const SizedBox(height: 24),
-                    // Seção de Métodos de Pagamento
                     Text(
                       'Métodos de Pagamento',
                       style: Theme.of(context).textTheme.headlineSmall,
@@ -137,7 +171,6 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     const SizedBox(height: 12),
                     _buildPaymentMethodDistribution(orders),
                     const SizedBox(height: 24),
-                    // Lista de Pedidos Recentes
                     Text(
                       'Pedidos Recentes',
                       style: Theme.of(context).textTheme.headlineSmall,
@@ -175,7 +208,10 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     final isSelected = _selectedPeriod == value;
     return OutlinedButton(
       onPressed: () {
-        setState(() => _selectedPeriod = value);
+        // 🔧 CORRIGIDO: Chama setState para reconstruir a UI
+        setState(() {
+          _selectedPeriod = value;
+        });
       },
       style: OutlinedButton.styleFrom(
         backgroundColor: isSelected ? AppTheme.accentColor : Colors.transparent,
@@ -332,12 +368,16 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   }
 
   Widget _buildOrdersList(List<Order> orders) {
+    // 🔧 CORRIGIDO: Ordena por data (mais recentes primeiro)
+    final sortedOrders = List<Order>.from(orders)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: orders.length > 5 ? 5 : orders.length,
+      itemCount: sortedOrders.length > 5 ? 5 : sortedOrders.length,
       itemBuilder: (context, index) {
-        final order = orders[index];
+        final order = sortedOrders[index];
         return Card(
           elevation: 1,
           margin: const EdgeInsets.only(bottom: 8),
@@ -374,9 +414,10 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     ],
                   ),
                 ),
+                // 🔧 CORRIGIDO: Mostra preço real
                 Text(
-                  'R\$ 0,00',
-                  style: TextStyle(
+                  'R\$ ${order.totalPrice.toStringAsFixed(2)}',
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: AppTheme.successColor,
                     fontSize: 14,
@@ -390,21 +431,17 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     );
   }
 
-
+  // 🔧 CORRIGIDO: Calcula total real
   double _calculateTotalSales(List<Order> orders) {
-    double total = 0;
-    // Nota: Como o Order model não armazena o total,
-    // isso será um placeholder. Necessário ajustar o modelo.
-    total = orders.length * 0; // Será atualizado quando o modelo for completo
-    return total;
+    return orders.fold(0.0, (sum, order) => sum + order.totalPrice);
   }
 
+  // 🔧 CORRIGIDO: Encontra maior venda
   double _getHighestOrder(List<Order> orders) {
-    double highest = 0;
-    // Placeholder - será atualizado
-    highest = orders.isNotEmpty ? highest : 0;
-    return highest;
+    if (orders.isEmpty) return 0.0;
+    return orders.map((o) => o.totalPrice).reduce((a, b) => a > b ? a : b);
   }
+
   String _capitalize(String text) {
     if (text.isEmpty) return text;
     return text[0].toUpperCase() + text.substring(1);

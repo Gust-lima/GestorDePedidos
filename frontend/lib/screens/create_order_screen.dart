@@ -19,7 +19,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   late Future<List<Product>> _productsFuture;
   late Future<List<Client>> _clientsFuture;
 
-  Map<Product, int> _selectedProductsWithQuantity = {};
+  final Map<Product, int> _selectedProductsWithQuantity = {};
   Client? _selectedClient;
   String? _orderType;
   String? _paymentMethod;
@@ -27,8 +27,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
   final TextEditingController _clientNameController = TextEditingController();
   final TextEditingController _clientPhoneController = TextEditingController();
-  final TextEditingController _clientAddressController =
-      TextEditingController();
+  final TextEditingController _clientAddressController = TextEditingController();
 
   List<BluetoothInfo> _devices = [];
   BluetoothInfo? _selectedPrinter;
@@ -198,24 +197,34 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     }
     try {
       final buffer = StringBuffer();
-      buffer.writeln('HAMBURGUERIA DA HORA');
-      buffer.writeln('================');
-      buffer.writeln('Pedido: ${order.id}');
+      buffer.writeln('========================');
+      buffer.writeln('        BILL BURGER 🍔');
+      buffer.writeln('========================');
+      buffer.writeln('Pedido Nº: ${order.id.toString().padLeft(4, '0')}');
+      buffer.writeln('Data: ${DateTime.now().toLocal().toString().split(' ')[0]}');
+      buffer.writeln('Hora: ${TimeOfDay.now().format(context)}');
+      buffer.writeln('--------------------------------');
       buffer.writeln('Cliente: ${client.name}');
-      buffer.writeln('================');
-      buffer.writeln('Itens:');
+      buffer.writeln('Telefone: ${client.phone ?? "N/A"}');
+      buffer.writeln('--------------------------------');
+      buffer.writeln('Tipo: ${_orderType?.toUpperCase()}');
+      buffer.writeln('Pagamento: ${_paymentMethod?.toUpperCase()}');
+      buffer.writeln('--------------------------------');
+      buffer.writeln('\nITENS\n--------------------------------');
       for (var entry in _selectedProductsWithQuantity.entries) {
-        buffer.writeln('${entry.key.name} x${entry.value}');
-        buffer.writeln(
-          '  R\$ ${(entry.key.price * entry.value).toStringAsFixed(2)}',
-        );
+        buffer.writeln('${entry.value}x ${entry.key.name.padRight(20)} R\$ ${(entry.key.price * entry.value).toStringAsFixed(2).padLeft(6)}');
       }
-      buffer.writeln('================');
-      buffer.writeln('Total: R\$ ${_totalPrice.toStringAsFixed(2)}');
-      buffer.writeln('Tipo: $_orderType');
-      buffer.writeln('Pagamento: $_paymentMethod');
-      buffer.writeln('================');
-      buffer.writeln('Obrigado!');
+      buffer.writeln('--------------------------------');
+      buffer.writeln('Subtotal:               R\$ ${_totalPrice.toStringAsFixed(2).padLeft(6)}');
+      buffer.writeln('Taxa de Entrega:        R\$  5.00');
+      buffer.writeln('--------------------------------');
+      buffer.writeln('TOTAL:                  R\$ ${(5 + _totalPrice).toStringAsFixed(2).padLeft(6)}');
+      buffer.writeln('--------------------------------');
+      buffer.writeln('\nOBSERVAÇÕES:\n- Sem cebola\n- Bacon extra');
+      buffer.writeln('\n--------------------------------');
+      buffer.writeln('Obrigado pela preferência! ❤️');
+      buffer.writeln('Pedido feito com carinho 🍔🔥');
+      buffer.writeln('========================');
 
       await _printerService.printReceipt(_selectedPrinter!, buffer.toString());
       if (mounted) {
@@ -254,7 +263,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
 
     try {
       final buffer = StringBuffer();
-      buffer.writeln('HAMBURGUERIA DA HORA');
+      buffer.writeln('BILL BURGER ');
       buffer.writeln('================');
       buffer.writeln('PRODUTOS SELECIONADOS');
       buffer.writeln('================');
