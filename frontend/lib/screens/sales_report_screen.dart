@@ -21,7 +21,12 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   }
 
   void _loadOrders() {
-    _ordersFuture = ApiService().getOrders();
+    try {
+      _ordersFuture = ApiService().getOrders();
+    } catch (e) {
+      print('Error loading orders: $e');
+      _ordersFuture = Future.error(e); // Propagate the error to the FutureBuilder
+    }
   }
 
   // 🔧 CORRIGIDO: Filtra pedidos por período
@@ -79,6 +84,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     ),
                   );
                 } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  print('No data or empty data from API');
                   return Center(
                     child: Column(
                       children: [
@@ -89,10 +95,12 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     ),
                   );
                 }
+                print('Data received from API: ${snapshot.data!.length} orders');
 
                 // 🔧 CORRIGIDO: Filtra pedidos antes de calcular
                 final allOrders = snapshot.data!;
                 final orders = _filterOrdersByPeriod(allOrders);
+                print('Orders after filtering: ${orders.length}');
 
                 if (orders.isEmpty) {
                   return Center(

@@ -14,7 +14,7 @@ dependencies:
   print_bluetooth_thermal: ^1.1.7
   intl: ^0.18.0
   permission_handler: ^11.0.1
-  flutter_localizations: # Necessário para localizar a aplicação
+  #flutter_localizations: # Necessário para localizar a aplicação
  
   cupertino_icons: ^1.0.2
 

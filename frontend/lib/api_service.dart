@@ -6,7 +6,7 @@ import 'package:frontend/models/order.dart';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
-  final String baseUrl = "http://192.168.1.13:5000"; // Substitua pelo seu IP
+  final String baseUrl = "http://192.168.1.14:5000"; // Substitua pelo seu IP
  
   factory ApiService() {
     return _instance;
